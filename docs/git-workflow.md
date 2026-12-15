@@ -1,26 +1,44 @@
 # 本地与 Codex Cloud 协作
 
-GitHub 的 `main` 是共享基线。未提交的文件、未推送的提交、聊天记录和本机安装的软件不会随分支同步。
+GitHub 的 `origin/main` 是共享基线。每次开始新任务、恢复旧会话或更换环境时，在实际工作的仓库执行以下检查。另一端的上次结果不能代替本次检查。两端并行时分别检查，使用不同任务分支。
 
-## 开始任务
-
-先用 `git status -sb` 检查工作区。保留尚未提交的修改，工作区干净后再更新基线并创建任务分支。
+## 1. 核对仓库和工作区
 
 ```sh
-git switch main
-git pull --ff-only origin main
-git switch -c feature/recipe-editor
+git rev-parse --show-toplevel
+git remote get-url origin
+git status -sb
+git ls-files -u
 ```
 
-分支名按任务替换。云端任务选择同一个仓库和目标分支，避免两边同时编辑同一批文件。
+确认远端是 `YoshinoJin/KyouNoGohan`。报告时隐藏 URL 中的凭据。若目录或远端不符，先定位正确仓库。若正在合并、变基、拣选提交或有未解决冲突，先处理原操作，不启动新任务。未提交或未跟踪内容应保留，先确认归属和处理方式，不自动暂存、清理或覆盖。
 
-## 发布修改
+## 2. 刷新并判断差异
 
-1. 逐个暂存要分享的文件，用 `git diff --cached` 检查内容，排除账号、密钥、数据库导出和个人资料。
-2. 提交后用 `git push -u origin HEAD` 发布任务分支，向 `main` 发起 PR。云端创建的 PR 也要经过相同的检查。
-3. 在本地检出待审分支，按改动范围验证。涉及界面的修改需要微信开发者工具验收。
-4. 合并后切回 `main`，运行 `git pull --ff-only origin main`。若无法快进，先查明分叉原因，保留双方提交。
+```sh
+git fetch origin
+git branch -vv
+git rev-list --left-right --count HEAD...origin/main
+```
 
-## 核对同步
+若刷新失败或远端分支缺失，只做只读排查，不用旧引用声称已同步。左列是当前分支独有的提交数，右列是主线独有的提交数。以下表格仅适用于当前分支为 `main` 且工作区干净的情况。
 
-在本地和云端分别运行 `git rev-parse HEAD` 与 `git ls-remote origin refs/heads/main`。当工作区应位于最新主分支时，两者的提交编号应一致。再通过 `git status -sb` 检查工作区是否另有改动。旧会话可能仍保留先前的工作副本。
+| 左列 | 右列 | 开工前处理 |
+| --- | --- | --- |
+| 0 | 0 | 已同步，无需重复拉取 |
+| 0 | 大于 0 | 执行 `git merge --ff-only origin/main`，再核对 |
+| 大于 0 | 0 | 保留未推送提交，先确认如何发布或转入任务分支，不自动推送 |
+| 大于 0 | 大于 0 | 历史已分叉，先审阅双方提交并确定整合方案 |
+
+新任务从同步后的 `main` 创建独立分支，例如 `git switch -c feature/recipe-editor`。若当前在其他任务分支或游离 HEAD，先确认任务归属，保留原有工作，不直接切走。
+
+## 3. 继续已有任务或处理冲突
+
+- 有上游的任务分支还要运行 `git rev-list --left-right --count "HEAD...@{upstream}"`。仅落后时执行 `git merge --ff-only "@{upstream}"`。没有上游的本地新分支先确认没有同名远端任务分支。任务分支自身的新增提交可以保留。
+- 任务分支还需包含最新 `origin/main`。若缺少主线提交，能快进则先快进。否则用 `git log --oneline --left-right HEAD...origin/main` 对比，按授权整合主线。分叉不一定有文件冲突。与任务上游分叉时也要对比对应上游。
+- 有冲突时用 `git diff --name-only --diff-filter=U` 列出文件，逐项保留双方意图。无法判断取舍时请用户决定。未经授权不提交、不改写历史、不强推，不用硬重置或批量选择单侧版本。
+- 整合后重跑受影响的检查。确认 `git status -sb` 干净、`git ls-files -u` 无输出、没有未完成操作。主分支应与远端一致，任务分支应包含最新主线及对应上游（比较结果右列为 0）。重新阅读同步后的开发约定，再开始开发。
+
+## 4. 交付与交接
+
+报告环境、分支、基线提交、同步结果和测试范围。仅在用户授权后逐个暂存文件，用 `git diff --cached` 排除凭据、数据导出和私人资料，再提交、推送任务分支并按需发起 PR。界面修改在本地微信开发者工具验收。合并后各工作区下次开工重新检查。未提交文件、本机工具和聊天记录不会通过 Git 同步。
