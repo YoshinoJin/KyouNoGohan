@@ -1,0 +1,40 @@
+# Local tools and generated files
+node_modules/
+miniprogram_npm/
+dist/
+coverage/
+*.log
+*.tsbuildinfo
+.idea/
+.vscode/
+Thumbs.db
+.DS_Store
+project.private.config.json
+*.local.json
+
+# Credentials and personal settings
+.env
+.env.*
+!.env.example
+.npmrc
+secrets/
+private/
+credentials*.json
+accounts*.json
+service-account*.json
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Local databases, backups and personal uploads
+*.db
+*.db-*
+*.sqlite*
+*.sql
+*.sql.gz
+*.dump
+*.bak
+backups/
+uploads/
+local-data/
